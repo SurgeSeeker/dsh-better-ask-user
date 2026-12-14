@@ -1,42 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="title desc">
-  <title id="title">dsh-better-ask-user — 清晰、可控、不催命的交互式提问体验</title>
-  <desc id="desc">倒计时可视化、输入自动续期、Markdown 与移动端卡片，并守住人工审批底线。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="380" viewBox="0 0 1120 380" role="img" aria-labelledby="title desc">
+  <title id="title">dsh-better-ask-user — 清晰、不催命的提问卡片</title>
+  <desc id="desc">输入自动续期、Markdown 与移动端适配，并死守审批底线。</desc>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#C5D0DE"/></marker>
-    <marker id="arrBrand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#246FA3"/></marker>
-    <marker id="arrGoal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#15805B"/></marker>
-    <marker id="arrSub" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#6D4AFF"/></marker>
-    <marker id="arrPtc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#0E7490"/></marker>
+    <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="122%">
+      <feDropShadow dx="0" dy="6" stdDeviation="12" flood-color="rgba(9, 9, 11, 0.06)"/>
+    </filter>
+    <filter id="softShadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="5" flood-color="rgba(9, 9, 11, 0.06)"/>
+    </filter>
+    <marker id="arrowMuted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1,2 L8,5 L1,8" fill="none" stroke="#D4D4D8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1,2 L8,5 L1,8" fill="none" stroke="#0284C7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="arrowGoal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1,2 L8,5 L1,8" fill="none" stroke="#059669" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="arrowSub" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1,2 L8,5 L1,8" fill="none" stroke="#7C3AED" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
   </defs>
-  <rect x="0.5" y="0.5" width="1279" height="419" rx="16" fill="#F8FAFC" stroke="#DCE3EC" stroke-width="1"/>
-  <rect x="48" y="44" width="240" height="28" rx="14" fill="#EAF4FB" stroke="#B9DAF0" stroke-width="1"/>
-  <circle cx="62" cy="58" r="4" fill="#246FA3"/>
-  <text x="74" y="58" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="600" fill="#246FA3" text-anchor="start" dominant-baseline="central">Better DSH 生态插件</text>
-  <text x="48" y="114" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="34" font-weight="700" fill="#0F172A" text-anchor="start" dominant-baseline="central">dsh-better-ask-user</text>
-  <text x="48" y="174" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="24" font-weight="700" fill="#246FA3" text-anchor="start" dominant-baseline="central">清晰、可控、不催命的交互式提问体验</text>
-  <text x="48" y="214" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="400" fill="#475569" text-anchor="start" dominant-baseline="central">倒计时可视化、输入自动续期、Markdown 与移动端卡片，并守住人工审批底线。</text>
-  <rect x="48" y="266" width="560" height="40" rx="9" fill="#0F172A" stroke="#1E293B" stroke-width="1"/>
-  <text x="64" y="286" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12.2" font-weight="600" fill="#94A3B8" text-anchor="start" dominant-baseline="central">$</text>
-  <text x="78" y="286" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="12.2" font-weight="500" fill="#7DD3FC" text-anchor="start" dominant-baseline="central">dsh plugin --profile &lt;profile&gt; add dsh-better-ask-user</text>
-  <text x="48" y="344" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="400" fill="#64748B" text-anchor="start" dominant-baseline="central">支持独立安装 · 也可随 dsh-better-dsh 整套装配 · DSH 0.3.0-rc.1</text>
-  <rect x="648" y="44" width="584" height="332" rx="14" fill="#FFFFFF" stroke="#DCE3EC" stroke-width="1"/>
-  <text x="674" y="78" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="600" fill="#0F172A" text-anchor="start" dominant-baseline="central">Agent 正在等待你的确认</text>
-  <rect x="1014" y="65" width="192" height="26" rx="13" fill="#EAF4FB" stroke="#B9DAF0" stroke-width="1"/>
-  <circle cx="1028" cy="78" r="4" fill="#246FA3"/>
-  <text x="1040" y="78" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="600" fill="#246FA3" text-anchor="start" dominant-baseline="central">剩余 01:48 · 输入已续期</text>
-  <line x1="674" y1="106" x2="1206" y2="106" stroke="#DCE3EC" stroke-width="1"/>
-  <text x="674" y="134" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="600" fill="#0F172A" text-anchor="start" dominant-baseline="central">数据库迁移发现 2 张历史表，希望如何处理？</text>
-  <rect x="674" y="158" width="532" height="54" rx="8" fill="#EAF4FB" stroke="#B9DAF0" stroke-width="1"/>
-  <circle cx="698" cy="185" r="7" fill="none" stroke="#246FA3" stroke-width="1.5"/>
-  <circle cx="698" cy="185" r="3.5" fill="#246FA3"/>
-  <text x="718" y="177" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" font-weight="600" fill="#0F172A" text-anchor="start" dominant-baseline="central">保留历史表并新增只读视图（推荐）</text>
-  <text x="718" y="197" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="400" fill="#475569" text-anchor="start" dominant-baseline="central">支持 Markdown 排版与内联代码，零破坏性变更</text>
-  <rect x="674" y="222" width="532" height="48" rx="8" fill="#F1F5F9" stroke="#DCE3EC" stroke-width="1"/>
-  <circle cx="698" cy="246" r="7" fill="none" stroke="#C5D0DE" stroke-width="1.5"/>
-  <text x="718" y="246" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13.5" font-weight="400" fill="#475569" text-anchor="start" dominant-baseline="central">先导出备份再直接归档旧表</text>
-  <rect x="674" y="288" width="532" height="6" rx="3" fill="#F1F5F9"/>
-  <rect x="674" y="288" width="390" height="6" rx="3" fill="#246FA3"/>
-  <text x="674" y="326" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="400" fill="#64748B" text-anchor="start" dominant-baseline="central">支持键盘快捷键 · 窄屏移动端自动重排 · 历史回答可回看</text>
-  <rect x="1110" y="310" width="96" height="32" rx="8" fill="#246FA3"/>
-  <text x="1158" y="326" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">提交回复</text>
+  <rect x="0.5" y="0.5" width="1119" height="379" rx="20" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1"/>
+  <rect x="56" y="48" width="38" height="38" rx="11" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
+  <g transform="translate(65,57) scale(0.833)" fill="none" stroke="#0284C7" color="#0284C7" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8.5 9.5h7"/><path d="M8.5 12.5h4.5"/></g>
+  <text x="108" y="67" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15" font-weight="600" fill="#52525B" text-anchor="start" dominant-baseline="central">dsh-better-ask-user</text>
+  <text x="56" y="134" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="32" font-weight="700" fill="#09090B" text-anchor="start" dominant-baseline="central" letter-spacing="-0.6">清晰、不催命的提问卡片</text>
+  <text x="56" y="178" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="15" font-weight="400" fill="#52525B" text-anchor="start" dominant-baseline="central">输入自动续期、Markdown 与移动端适配，并死守审批底线。</text>
+  <rect x="56" y="228" width="322" height="40" rx="10" fill="#18181B" stroke="#E4E4E7" stroke-width="1"/>
+  <text x="72" y="248" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600" fill="#71717A" text-anchor="start" dominant-baseline="central">$</text>
+  <text x="87" y="248" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500" fill="#F4F4F5" text-anchor="start" dominant-baseline="central">dsh plugin add dsh-better-ask-user</text>
+  <text x="56" y="304" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" font-weight="400" fill="#71717A" text-anchor="start" dominant-baseline="central">DSH 0.3.0-rc.1  ·  支持独立安装或随 Better DSH 装配</text>
+  <rect x="588" y="44" width="476" height="292" rx="16" fill="#FFFFFF" stroke="#E4E4E7" stroke-width="1" filter="url(#cardShadow)"/>
+  <text x="614" y="76" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13.5" font-weight="600" fill="#09090B" text-anchor="start" dominant-baseline="central">需要你的确认</text>
+  <rect x="886" y="64" width="154" height="24" rx="12" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
+  <circle cx="899" cy="76" r="3.5" fill="#0284C7"/>
+  <text x="910" y="76" font-family="'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600" fill="#0284C7" text-anchor="start" dominant-baseline="central">01:48 · 输入已续期</text>
+  <line x1="614" y1="102" x2="1040" y2="102" stroke="#EFEFF1" stroke-width="1"/>
+  <text x="614" y="128" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="15" font-weight="600" fill="#09090B" text-anchor="start" dominant-baseline="central">发现 2 张历史表，迁移时如何处理？</text>
+  <rect x="614" y="150" width="426" height="46" rx="10" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
+  <circle cx="636" cy="173" r="6.5" fill="none" stroke="#0284C7" stroke-width="1.6"/>
+  <circle cx="636" cy="173" r="3" fill="#0284C7"/>
+  <text x="654" y="173" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13.5" font-weight="600" fill="#09090B" text-anchor="start" dominant-baseline="central">保留历史表并新增只读视图（推荐）</text>
+  <rect x="614" y="206" width="426" height="44" rx="10" fill="#FAFAFB" stroke="#EFEFF1" stroke-width="1"/>
+  <circle cx="636" cy="228" r="6.5" fill="none" stroke="#D4D4D8" stroke-width="1.5"/>
+  <text x="654" y="228" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13.5" font-weight="400" fill="#52525B" text-anchor="start" dominant-baseline="central">先导出备份，再归档旧表</text>
+  <rect x="614" y="268" width="426" height="4" rx="2" fill="#F4F4F6"/>
+  <rect x="614" y="268" width="312" height="4" rx="2" fill="#0284C7"/>
+  <text x="614" y="302" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start" dominant-baseline="central">支持 Markdown · 键盘导航 · 移动端适配</text>
+  <rect x="960" y="286" width="80" height="30" rx="8" fill="#09090B"/>
+  <text x="1000" y="301" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" font-weight="600" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">提交回复</text>
 </svg>

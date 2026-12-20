@@ -280,11 +280,14 @@ async function answerQuestion(
   const better = (request as { better?: BetterAskConfig }).better
   const card = cards.ensure(sessionId, request.questions, callId, better)
   const claimLifetime = new AbortController()
-  const claimSignal = request.signal === undefined ? claimLifetime.signal
+  const deliverySignal = request.signal === undefined ? claimLifetime.signal
     : AbortSignal.any([claimLifetime.signal, request.signal])
+  const claimRelease = new AbortController()
+  const claimSignal = AbortSignal.any([deliverySignal, claimRelease.signal])
   let claim: ReturnType<typeof ctx.remote.userQuestions.attachWait> | undefined
   let claimEnded: Promise<never> | undefined
   let delegateRequest: (() => void) | undefined
+  let releasedForTimeout = false
   const releaseClaim = request.wait?.timed === true && callId !== undefined
     ? ctx.effect(() => {
       claim = ctx.remote.userQuestions.attachWait(sessionId, callId, claimSignal)
@@ -292,7 +295,7 @@ async function answerQuestion(
         delegateRequest?.()
         claimLifetime.abort()
         claim?.dispose()
-        if (claimEnded !== undefined) await Promise.allSettled([claimEnded])
+        if (claimEnded !== undefined && !releasedForTimeout) await Promise.allSettled([claimEnded])
       }
     }, 'ui-user-questions: foreground claim')
     : undefined
@@ -304,18 +307,34 @@ async function answerQuestion(
     if (opening?.done === true) return await next()
     const waterfall = createWaterfallRequest(
       opening === undefined ? undefined : Date.now() + opening.value.remainingMs,
-      claimSignal,
+      deliverySignal,
       (channel) => { card.pending.detachWaterfall(channel) },
     )
     // Cancellation may win between the first claim frame and this continuation.
     // The request has already settled, so its channel must never reach the card.
-    if (claimSignal.aborted) return await waterfall.result
+    if (deliverySignal.aborted) return await waterfall.result
     delegateRequest = () => { waterfall.channel.delegate() }
     card.pending.attachWaterfall(waterfall.channel)
+    if (claim !== undefined) {
+      card.pending.attachWaitRelease(() => {
+        if (releasedForTimeout) return false
+        releasedForTimeout = true
+        claimRelease.abort(new Error('better-ask-user: foreground timeout released the claim'))
+        claim?.dispose()
+        return true
+      })
+    }
     if (iterator !== undefined) {
       claimEnded = (async () => {
-        await iterator.next()
-        throw new Error('the foreground question wait ended')
+        try {
+          await iterator.next()
+          if (!releasedForTimeout) throw new Error('the foreground question wait ended')
+        } catch (error) {
+          if (!releasedForTimeout) throw error
+        }
+        // The local timeout released this claim; the Host decides from the
+        // remaining claims and later cancels this delivery when it settles.
+        return await new Promise<never>(() => {})
       })()
     }
     try {
@@ -328,8 +347,9 @@ async function answerQuestion(
       throw error
     }
   } finally {
+    card.pending.attachWaitRelease(undefined)
     if (releaseClaim === undefined) claimLifetime.abort()
-    else if (claimEnded === undefined) await releaseClaim()
+    else if (claimEnded === undefined || releasedForTimeout) await releaseClaim()
     else {
       // The Host closes the claim after accepting the waterfall outcome.
       // A local return precedes transmission and cannot release that claim.

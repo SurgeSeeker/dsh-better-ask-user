@@ -270,6 +270,7 @@ export class PendingQuestion {
   #waterfall: QuestionWaterfallChannel | undefined
   #rpc: QuestionRpcChannel | undefined
   #seat: QuestionSeat | undefined
+  #releaseWait: (() => boolean) | undefined
   #timedWait = false
   #timer: ReturnType<typeof setInterval> | undefined
   #deadline: number | undefined
@@ -485,6 +486,17 @@ export class PendingQuestion {
     this.publish()
   }
 
+  /**
+   * Bind the live request's host-claim release for a foreground timeout. The
+   * release stops this Client from holding the shared wait; the Host then
+   * decides from the remaining claims, so another Client's 「慢慢回答」 keeps
+   * the question open instead of this Client settling it as timed out.
+   * @param release - releases this Client's claim; returns true when it did.
+   */
+  attachWaitRelease(release: (() => boolean) | undefined): void {
+    this.#releaseWait = release
+  }
+
   /** Stop this Client's countdown indefinitely; the waterfall then waits like a blocking question. */
   takeTime(): void {
     if (this.#held) return
@@ -567,16 +579,28 @@ export class PendingQuestion {
     this.publish()
   }
 
-  /** Local countdown reached zero: default-select or settle with `ASK_TIMED_OUT`. */
+  /**
+   * Local countdown reached zero. Release this Client's claim first so the
+   * Host's timed wait decides: it expires only once no connected Client still
+   * holds its claim (for example after choosing 「慢慢回答」 elsewhere). When
+   * no host claim is attached (or it was already released), fall back to the
+   * local settlement used by blocking and legacy requests.
+   */
   timeout(): void {
     if (this.#requiresDecision) return
     if (this.#held || this.#engaged || this.#focused) return
+    const channel = this.#waterfall
+    if (channel === undefined) return
+    if (this.#releaseWait?.() === true) {
+      // Keep the card answerable and visually held while the Host settles from
+      // its remaining claims or another Client answers.
+      this.takeTime()
+      return
+    }
     if (this.#timeoutMode === 'default' && this.#defaultAnswer !== undefined) {
       this.autoSelect()
       return
     }
-    const channel = this.#waterfall
-    if (channel === undefined) return
     this.#waterfall = undefined
     this.#timedWait = false
     this.#deadline = undefined

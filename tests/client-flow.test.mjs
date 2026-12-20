@@ -35,6 +35,8 @@ function harness(projectionFirst, options = {}) {
   let projected = { active: projectionFirst ? [{ callId: cardCallId, questions, state: 'continued' }] : [], settled: [] }
   let listener
   let closeClaim
+  let claimClosed = false
+  let delivery = new AbortController()
   const questionsFace = {
     getSnapshot: () => projected,
     subscribe(fn) { questionSubscribers.add(fn); return () => questionSubscribers.delete(fn) },
@@ -67,7 +69,13 @@ function harness(projectionFirst, options = {}) {
           assert.equal(agent, sessionId)
           assert.equal(call, cardCallId)
           const end = Promise.withResolvers()
-          closeClaim = () => end.resolve({ done: true })
+          let finished = false
+          closeClaim = () => {
+            if (finished) return
+            finished = true
+            claimClosed = true
+            end.resolve({ done: true })
+          }
           signal.addEventListener('abort', closeClaim, { once: true })
           let opened = false
           return {
@@ -86,7 +94,20 @@ function harness(projectionFirst, options = {}) {
   apply(ctx)
   return {
     pending: () => [...seats.values()][0],
-    request: better => listener.call(owner, { questions, wait: { callId: cardCallId, timed: true }, ...(requestAgent === undefined ? {} : { agent: requestAgent }), better }, () => assert.fail('the client owns this question')),
+    get claimClosed() { return claimClosed },
+    request(better) {
+      delivery = new AbortController()
+      claimClosed = false
+      closeClaim = undefined
+      return listener.call(owner, {
+        questions,
+        wait: { callId: cardCallId, timed: true },
+        ...(requestAgent === undefined ? {} : { agent: requestAgent }),
+        better,
+        signal: delivery.signal,
+      }, () => assert.fail('the client owns this question'))
+    },
+    cancelDelivery() { delivery.abort(new Error('host cancelled the remote event')) },
     project() {
       projected = { active: [{ callId: cardCallId, questions, state: 'continued' }], settled: [] }
       for (const fn of questionSubscribers) fn()
@@ -105,8 +126,8 @@ for (const projectionFirst of [false, true]) {
       const previous = h.pending()
       const answer = { answers: [{ id: 'q', selected: ['B'] }], autoSelected: true }
       const result = h.request({ waitMs: 9000, timeoutMode: mode, defaultAnswer: answer })
-      // Observe a native rejection before invoking the carrier timeout.
-      const observed = result.then(value => ({ value }), error => ({ error }))
+      let settled = false
+      const observed = result.then(value => { settled = true; return { value } }, error => { settled = true; return { error } })
       try {
         await Promise.resolve()
         const pending = h.pending()
@@ -119,12 +140,44 @@ for (const projectionFirst of [false, true]) {
         pending.bump()
         assert.ok(pending.snapshot().countdown.remainingMs > 8500, 'input extension uses request policy even for an existing card')
         pending.timeout()
+        assert.equal(h.claimClosed, true, 'timeout releases the client claim for the Host to decide')
+        await Promise.resolve()
+        assert.equal(settled, false, 'the client must not settle the shared waterfall on its own timeout')
+        h.cancelDelivery()
         const outcome = await observed
-        if (mode === 'default') assert.deepEqual(outcome.value, answer)
-        else assert.equal(outcome.error?.code, 'ASK_TIMED_OUT')
+        assert.equal(outcome.error?.code, 'ASK_ABORTED')
       } finally { await h.close() }
     })
   }
+}
+
+for (const mode of ['native', 'default']) {
+  test('a timed-out Client releases its claim while a sibling ' + mode + ' question stays open', async () => {
+    const holder = harness(false, { callId: 'shared' })
+    const sleeper = harness(false, { callId: 'shared' })
+    try {
+      const heldResult = holder.request({ waitMs: 5000, timeoutMode: mode })
+      await Promise.resolve()
+      const heldCard = holder.pending()
+      const otherResult = sleeper.request({ waitMs: 5000, timeoutMode: mode })
+      await Promise.resolve()
+      const otherCard = sleeper.pending()
+      heldCard.takeTime()
+      otherCard.timeout()
+      assert.equal(sleeper.claimClosed, true, 'the expiring Client releases only its own claim')
+      assert.equal(holder.claimClosed, false, 'the taking-time Client still holds the wait')
+      assert.equal(otherCard.snapshot().waitState, 'waiting', 'the timed-out card stays answerable while the Host waits')
+      let otherSettled = false
+      const otherOutcome = otherResult.then(value => { otherSettled = true; return { value } }, error => { otherSettled = true; return { error } })
+      await Promise.resolve()
+      assert.equal(otherSettled, false, 'a sibling timeout must not settle the shared waterfall')
+      await heldCard.answer({ answers: [{ id: 'q', selected: ['A'] }] })
+      assert.deepEqual(await heldResult, { answers: [{ id: 'q', selected: ['A'] }] })
+      sleeper.cancelDelivery()
+      const outcome = await otherOutcome
+      assert.equal(outcome.error?.code, 'ASK_ABORTED')
+    } finally { await holder.close(); await sleeper.close() }
+  })
 }
 test('a PTC nested call id keeps its exact identity and answers the live wait', async () => {
   const h = harness(false, { callId: 'call:ptc:1' })

@@ -289,6 +289,25 @@ test('a late reply reviews the answers recorded by the projection', () => {
   } finally { if (tree) act(() => tree.unmount()) }
 })
 
+test('a settled projection wins over a stale live card in the history row', () => {
+  const answers = [{ id: 'q', selected: ['B'] }]
+  let seen
+  const props = rowProps({
+    callId: 'settled-wins',
+    state: { live: true, projected: { settled: [{ callId: 'settled-wins', answers }] } },
+    reveal: () => { throw new Error('must not open a settled call') },
+    review: (_id, record) => { seen = record; return true },
+  })
+  const block = { kind: 'tool-result', call: { argsRaw: rowArgs }, content: [{ type: 'text', text: JSON.stringify({ pending: true, callId: 'settled-wins' }) }] }
+  let tree
+  try {
+    act(() => { tree = create(React.createElement(AskHistoryRow, { ...props, phase: 'result', block })) })
+    assert.equal(button(tree, 'Open'), undefined)
+    act(() => button(tree, 'Review').props.onClick())
+    assert.deepEqual(seen.answers, answers)
+  } finally { if (tree) act(() => tree.unmount()) }
+})
+
 test('a running call with no live card offers neither open nor review', () => {
   const props = rowProps({ callId: 'starting' })
   let tree

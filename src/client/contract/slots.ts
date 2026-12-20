@@ -221,8 +221,8 @@ export interface QuestionCardSnapshot {
   readonly waitState: 'counting' | 'focused' | 'editing' | 'waiting' | 'continued'
   /**
    * Foreground countdown presentation, absent for a request that carried no
-   * deadline. The card owns the ticking, so a hidden panel keeps counting and
-   * still times out; `running` is false while a hold or an edit froze it.
+   * deadline. The card owns the ticking and releases its Host wait claim at
+   * zero so the Host decides; `running` is false while a hold or edit froze it.
    */
   readonly countdown: { readonly remainingMs: number; readonly running: boolean } | undefined
   /** Channel a submission would use right now. */
@@ -285,7 +285,6 @@ export class PendingQuestion {
   readonly #requiresDecision: boolean
   #waitMs: number | undefined
   #timeoutMode: 'native' | 'default' = 'native'
-  #defaultAnswer: QuestionAnswer | undefined
 
   /**
    * @param sessionId - Agent/Session identity owning the request.
@@ -309,7 +308,6 @@ export class PendingQuestion {
       question.intent?.kind === 'plan-review' || question.intent?.kind === 'approval')
     this.#waitMs = settings?.waitMs
     this.#timeoutMode = settings?.timeoutMode ?? 'native'
-    this.#defaultAnswer = settings?.defaultAnswer
     this.kind = planReviewOf(questions) === undefined ? 'question' : 'plan-review'
     this.callId = callId
     this.review = review
@@ -352,7 +350,6 @@ export class PendingQuestion {
   configure(settings: BetterAskConfig): void {
     this.#waitMs = settings.waitMs
     this.#timeoutMode = settings.timeoutMode ?? 'native'
-    this.#defaultAnswer = settings.defaultAnswer
     this.publish()
   }
 
@@ -363,9 +360,11 @@ export class PendingQuestion {
   readonly getSnapshot = this.snapshot
 
   private createSnapshot(): QuestionCardSnapshot {
-    const channel = this.#waterfall !== undefined
-      ? 'waterfall'
-      : this.#state === 'continued' && this.#rpc !== undefined ? 'rpc' : 'none'
+    // The Session projection's continued state owns the answer path; a stale
+    // live waterfall must never shadow the Remote continuation channel.
+    const channel = this.#state === 'continued' && this.#rpc !== undefined
+      ? 'rpc'
+      : this.#waterfall !== undefined ? 'waterfall' : 'none'
     const waitState = this.#state === 'continued'
       ? 'continued'
       : this.#held ? 'waiting'
@@ -426,6 +425,12 @@ export class PendingQuestion {
    * @param channel - request channel created by {@link createWaterfallRequest}.
    */
   attachWaterfall(channel: QuestionWaterfallChannel): void {
+    // A card already continued by the projection is answered through the
+    // Remote path; a late forwarded request cannot take the state back.
+    if (this.#state === 'continued') {
+      channel.delegate()
+      return
+    }
     this.#waterfall = channel
     const deadline = this.#requiresDecision ? undefined : channel.deadline
     this.#timedWait = deadline !== undefined
@@ -481,8 +486,13 @@ export class PendingQuestion {
    * @param state - `open` or `continued`.
    */
   setState(state: UserQuestionState): void {
-    if (this.#state === state) return
+    const changed = this.#state !== state
+    if (!changed && !(state === 'continued' && this.#waterfall !== undefined)) return
     this.#state = state
+    if (state === 'continued' && this.#waterfall !== undefined) {
+      const waterfall = this.#waterfall
+      waterfall.delegate()
+    }
     this.publish()
   }
 
@@ -561,50 +571,27 @@ export class PendingQuestion {
     this.publish()
   }
 
-  /** Settle with the host-authored default answer in default timeout mode. */
-  autoSelect(): void {
-    if (this.#requiresDecision) return
-    if (this.#held || this.#engaged || this.#focused) return
-    const channel = this.#waterfall
-    if (channel === undefined) return
-    const answer = this.#defaultAnswer
-    if (this.#timeoutMode !== 'default' || answer === undefined) {
-      this.timeout()
-      return
-    }
-    this.#waterfall = undefined
-    this.#timedWait = false
-    this.#deadline = undefined
-    channel.resolve(answer)
-    this.publish()
-  }
-
   /**
-   * Local countdown reached zero. Release this Client's claim first so the
-   * Host's timed wait decides: it expires only once no connected Client still
-   * holds its claim (for example after choosing 「慢慢回答」 elsewhere). When
-   * no host claim is attached (or it was already released), fall back to the
-   * local settlement used by blocking and legacy requests.
+   * Local countdown reached zero. A Client never settles the shared question
+   * itself: it releases its Host wait claim (when bound) and lets the Host's
+   * TimedQuestionWait and Session projection decide the authoritative state.
+   * Default selection and native timeout both come back from the Host.
    */
   timeout(): void {
     if (this.#requiresDecision) return
     if (this.#held || this.#engaged || this.#focused) return
-    const channel = this.#waterfall
-    if (channel === undefined) return
+    if (this.#waterfall === undefined) return
     if (this.#releaseWait?.() === true) {
       // Keep the card answerable and visually held while the Host settles from
       // its remaining claims or another Client answers.
       this.takeTime()
       return
     }
-    if (this.#timeoutMode === 'default' && this.#defaultAnswer !== undefined) {
-      this.autoSelect()
-      return
-    }
-    this.#waterfall = undefined
-    this.#timedWait = false
+    // No Host claim is bound (for example a direct carrier without a Host
+    // request): stop the local clock and wait for authoritative state.
+    this.#remainingMs = 0
     this.#deadline = undefined
-    channel.reject('ASK_TIMED_OUT')
+    this.#focused = false
     this.publish()
   }
 
@@ -617,6 +604,11 @@ export class PendingQuestion {
   close(): void {
     if (this.#closed) return
     this.#closed = true
+    const waterfall = this.#waterfall
+    this.#waterfall = undefined
+    this.#timedWait = false
+    this.#deadline = undefined
+    waterfall?.delegate()
     this.publish()
   }
 
@@ -626,15 +618,17 @@ export class PendingQuestion {
    * @param answer - complete structured answer batch.
    */
   answer(answer: QuestionAnswer): Promise<void> {
+    if (this.#state === 'continued') {
+      const rpc = this.#rpc
+      if (rpc !== undefined) {
+        return rpc.answer(answer).then((accepted) => {
+          if (!accepted) throw new Error('this question is no longer answerable')
+        })
+      }
+    }
     const waterfall = this.#waterfall
     if (waterfall !== undefined) {
       return settlePendingComposer(() => { waterfall.resolve(answer) }, 'pending question settlement failed')
-    }
-    const rpc = this.#rpc
-    if (this.#state === 'continued' && rpc !== undefined) {
-      return rpc.answer(answer).then((accepted) => {
-        if (!accepted) throw new Error('this question is no longer answerable')
-      })
     }
     return Promise.reject(new Error('no channel accepts an answer yet'))
   }

@@ -101,8 +101,19 @@ class QuestionCards {
   readonly #cards = new Map<string, QuestionCard>()
   readonly #presenceSources = new Map<string, HostObservable<boolean>>()
   readonly #presenceListeners = new Set<() => void>()
+  #refresh: (() => void) | undefined
 
   constructor(private readonly publish: PendingInteractionPublisher<PendingQuestion>) {}
+
+  /** Bind the projection reconcile callback so request completion can prune stale cards. */
+  setRefresh(refresh: (() => void) | undefined): void {
+    this.#refresh = refresh
+  }
+
+  /** Re-run projection reconcile after a request stops tracking its card. */
+  refresh(): void {
+    this.#refresh?.()
+  }
 
   byCallId(sessionId: SessionId, callId: string): QuestionCard | undefined {
     return this.#cards.get(PendingQuestion.keyOf(sessionId, callId))
@@ -285,12 +296,20 @@ async function answerQuestion(
   const claimRelease = new AbortController()
   const claimSignal = AbortSignal.any([deliverySignal, claimRelease.signal])
   let claim: ReturnType<typeof ctx.remote.userQuestions.attachWait> | undefined
+  let claimFailed = false
   let claimEnded: Promise<never> | undefined
   let delegateRequest: (() => void) | undefined
   let releasedForTimeout = false
+  let hostEnded = false
   const releaseClaim = request.wait?.timed === true && callId !== undefined
     ? ctx.effect(() => {
-      claim = ctx.remote.userQuestions.attachWait(sessionId, callId, claimSignal)
+      try {
+        claim = ctx.remote.userQuestions.attachWait(sessionId, callId, claimSignal)
+      } catch {
+        // A local claim failure must not turn into a rejection that settles
+        // the shared waterfall; leave this request to the Host and other clients.
+        claimFailed = true
+      }
       return async () => {
         delegateRequest?.()
         claimLifetime.abort()
@@ -302,8 +321,20 @@ async function answerQuestion(
   const completed = Promise.withResolvers<void>()
   const finishRequest = card.trackRequest(completed.promise)
   try {
+    if (claimFailed) {
+      ctx.logger?.warn?.(`Better Ask User: could not attach the foreground wait for ${callId ?? 'a question'}; leaving the question to the Host and other windows`)
+      return await next()
+    }
     const iterator = claim?.[Symbol.asyncIterator]()
-    const opening = iterator === undefined ? undefined : await iterator.next()
+    let opening
+    if (iterator !== undefined) {
+      try {
+        opening = await iterator.next()
+      } catch {
+        ctx.logger?.warn?.(`Better Ask User: could not open the foreground wait for ${callId ?? 'a question'}; leaving the question to the Host and other windows`)
+        return await next()
+      }
+    }
     if (opening?.done === true) return await next()
     const waterfall = createWaterfallRequest(
       opening === undefined ? undefined : Date.now() + opening.value.remainingMs,
@@ -328,19 +359,26 @@ async function answerQuestion(
       claimEnded = (async () => {
         try {
           await iterator.next()
-          if (!releasedForTimeout) throw new Error('the foreground question wait ended')
-        } catch (error) {
-          if (!releasedForTimeout) throw error
+        } catch {
+          // A broken claim stream is a local delivery failure, never a reason
+          // to reject the shared question.
         }
-        // The local timeout released this claim; the Host decides from the
-        // remaining claims and later cancels this delivery when it settles.
-        return await new Promise<never>(() => {})
+        if (releasedForTimeout) {
+          // The local timeout released this claim; the Host decides from the
+          // remaining claims and later cancels this delivery when it settles.
+          return await new Promise<never>(() => {})
+        }
+        // The Host ended the foreground wait (answered elsewhere, timed out, or
+        // cancelled): decline the stale waterfall and let projection drive state.
+        hostEnded = true
+        waterfall.channel.delegate()
+        throw new Error('the foreground question wait ended')
       })()
     }
     try {
       return await (claimEnded === undefined ? waterfall.result : Promise.race([waterfall.result, claimEnded]))
     } catch (error) {
-      if (waterfall.isDelegation(error)) {
+      if (waterfall.isDelegation(error) || hostEnded) {
         await releaseClaim?.()
         return await next()
       }
@@ -359,6 +397,7 @@ async function answerQuestion(
     if (callId === undefined) card.remove()
     completed.resolve()
     finishRequest()
+    cards.refresh()
   }
 }
 
@@ -396,9 +435,11 @@ function publishContinuedQuestions(ctx: ClientContext, cards: QuestionCards): ()
       stopProjections.set(sessionId, () => { stopQuestions(); stopInbox() })
     }
     const rows = new Map<string, { sessionId: SessionId; row: PendingUserQuestion }>()
+    const settledKeys = new Set<string>()
     for (const [sessionId, binding] of bound) {
       const projected = binding.session.projections.faceOf('userQuestions').getSnapshot() as
         UserQuestionProjectionView | undefined
+      for (const row of projected?.settled ?? []) settledKeys.add(PendingQuestion.keyOf(sessionId, row.callId))
       const inbox = binding.session.projections.faceOf('inbox').getSnapshot() as InboxWireState | undefined
       const queued = new Set<string>()
       for (const message of [...(inbox?.['next-step'] ?? []), ...(inbox?.['next-turn'] ?? [])]) {
@@ -423,18 +464,33 @@ function publishContinuedQuestions(ctx: ClientContext, cards: QuestionCards): ()
     }
     for (const card of cards.values()) {
       // A review card's call already settled, so the projection no longer lists it as answerable.
-      if (card.pending.callId === undefined
-        || card.pending.review !== undefined
-        || rows.has(card.pending.key)
-        || card.hasRequest()
-        || card.pending.hasWaterfall()) continue
+      if (card.pending.callId === undefined || card.pending.review !== undefined) continue
+      const key = card.pending.key
+      const live = card.hasRequest() || card.pending.hasWaterfall()
+      // The projection is authoritative: a settled call never keeps a live card,
+      // even while this client's request is still unwinding.
+      if (settledKeys.has(key)) {
+        card.remove()
+        continue
+      }
+      const row = rows.get(key)
+      if (row !== undefined) {
+        // Continued rows are backed by the Remote answer path; open rows are
+        // only answerable while this client actually holds a live waterfall.
+        if (row.row.state === 'continued' || live) continue
+        card.remove()
+        continue
+      }
+      if (live) continue
       card.remove()
     }
   }
 
+  cards.setRefresh(reconcile)
   reconcile()
   const stopList = sessions.list.subscribe(reconcile)
   return () => {
+    cards.setRefresh(undefined)
     stopList()
     for (const stop of stopProjections.values()) stop()
     stopProjections.clear()

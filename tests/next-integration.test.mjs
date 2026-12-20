@@ -144,7 +144,6 @@ for (const decision of ['approval', 'feedback', 'cancel']) {
     t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.now() })
     t.mock.timers.tick(60000)
     pending.timeout()
-    pending.autoSelect()
     await Promise.resolve()
     assert.equal(settled, false)
     assert.equal(ctx.planMode.get(agent).active, true)

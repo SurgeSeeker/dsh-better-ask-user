@@ -95,20 +95,27 @@ test('input bump resets the countdown to the configured window', () => {
   h.pending.close()
 })
 
-test('native timeout rejects the waterfall with ASK_TIMED_OUT', () => {
+test('local timeout releases only a bound Host claim and never settles the waterfall', () => {
   const h = harness({ waitMs: 5000, timeoutMode: 'native' })
+  let releases = 0
+  h.pending.attachWaitRelease(() => { releases += 1; return true })
   h.pending.timeout()
-  assert.equal(h.rejected, 'ASK_TIMED_OUT')
+  assert.equal(releases, 1)
+  assert.equal(h.rejected, undefined)
   assert.equal(h.resolved, undefined)
+  assert.equal(h.pending.snapshot().waitState, 'waiting')
+  h.pending.timeout()
+  assert.equal(releases, 1, 'taking time stops further timeout attempts')
   h.pending.close()
 })
 
-test('default timeout resolves the host-provided default answer', () => {
+test('local timeout without a Host claim never auto-selects or rejects the waterfall', () => {
   const answer = { answers: [{ id: 'q', selected: ['A'] }], autoSelected: true }
   const h = harness({ waitMs: 5000, timeoutMode: 'default', defaultAnswer: answer })
   h.pending.timeout()
-  assert.deepEqual(h.resolved, answer)
+  assert.equal(h.resolved, undefined)
   assert.equal(h.rejected, undefined)
+  assert.equal(h.pending.snapshot().countdown.running, false)
   h.pending.close()
 })
 

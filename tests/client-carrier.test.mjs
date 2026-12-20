@@ -58,7 +58,6 @@ for (const mode of ['native', 'default']) {
         h.pending.bump()
         t.mock.timers.tick(60000)
         h.pending.timeout()
-        h.pending.autoSelect()
         await Promise.resolve()
         assert.equal(h.outcome, undefined, 'neither the timer nor public automatic-settlement verbs may finish a decision')
         assert.equal(h.pending.hasWaterfall(), true)
@@ -81,7 +80,6 @@ for (const [name, answer] of [
     try {
       t.mock.timers.tick(60000)
       h.pending.timeout()
-      h.pending.autoSelect()
       await h.pending.answer(answer)
       assert.deepEqual(await h.request.result, answer)
       assert.equal(h.pending.snapshot().channel, 'none')
@@ -95,7 +93,6 @@ test('plan review remains explicitly cancellable after timeout attempts', async 
   try {
     t.mock.timers.tick(60000)
     h.pending.timeout()
-    h.pending.autoSelect()
     await h.pending.dismiss()
     await assert.rejects(h.request.result, { name: 'UserQuestionError', code: 'ASK_CANCELLED' })
     assert.equal(h.pending.snapshot().channel, 'none')
@@ -103,15 +100,18 @@ test('plan review remains explicitly cancellable after timeout attempts', async 
 })
 
 for (const mode of ['native', 'default']) {
-  test(`ordinary ${mode} question still expires through the carrier timer`, async t => {
+  test(`ordinary ${mode} question waits for Host state after its local countdown releases the claim`, async t => {
     t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 10000 })
     const h = harness([ordinary], mode)
     try {
+      let releases = 0
+      h.pending.attachWaitRelease(() => { releases += 1; return true })
       assert.equal(h.pending.snapshot().countdown.running, true)
       t.mock.timers.tick(6000)
-      if (mode === 'default') assert.deepEqual(await h.request.result, h.defaultAnswer)
-      else await assert.rejects(h.request.result, { name: 'UserQuestionError', code: 'ASK_TIMED_OUT' })
-      assert.equal(h.pending.snapshot().channel, 'none')
+      assert.equal(releases, 1)
+      assert.equal(h.outcome, undefined, 'the client must not settle the shared waterfall locally')
+      assert.equal(h.pending.snapshot().waitState, 'waiting')
+      assert.equal(h.pending.hasWaterfall(), true)
     } finally { h.pending.close() }
   })
 }
